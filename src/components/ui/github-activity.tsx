@@ -198,13 +198,17 @@ function useGitHubUser(login?: string) {
   return data;
 }
 
-function emptyDays(weeks: number, today: Date): Contribution[] {
+function emptyDays(weeks: number): Contribution[] {
+  const today = new Date();
   return Array.from({ length: weeks * 7 }, (_, i) => {
     const date = new Date(today);
     date.setDate(date.getDate() - (weeks * 7 - 1 - i));
-
     return {
-      date: date.toISOString().slice(0, 10),
+      date: [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0"),
+      ].join("-"),
       count: 0,
       level: 0 as ContributionLevel,
     };
@@ -373,20 +377,17 @@ const ContributionGrid = ({
       >
         {visible.map((week, weekIndex) => (
           <div key={weekIndex} className="flex flex-col" style={{ gap }}>
-            {week.map((day, dayIndex) => (
+            {week.map((day) => (
               <motion.div
                 key={day.date}
                 onPointerEnter={hover(day)}
-                className="shrink-0 rounded-[3px] bg-gray-200 dark:bg-neutral-800"
+                className="shrink-0 rounded-[3px] bg-foreground/[0.08]"
                 style={{ width: cellSize, height: cellSize }}
                 initial={reduceMotion ? false : { opacity: 0, scale: 0.4 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true, amount: 0.2 }}
+                animate={{ opacity: 1, scale: 1 }}
                 transition={{
                   ...CELL_FADE,
-                  delay: reduceMotion
-                    ? 0
-                    : weekIndex * COLUMN_STAGGER + dayIndex * 0.015,
+                  delay: reduceMotion ? 0 : weekIndex * COLUMN_STAGGER,
                 }}
               >
                 <div
@@ -539,9 +540,14 @@ const GitHubActivity = ({
   const needsFetch = !contributionsProp.length || !reposProp.length;
   const fetched = useGitHubUser(needsFetch ? username : undefined);
   const [placeholder, setPlaceholder] = React.useState<Contribution[]>([]);
+
   React.useEffect(() => {
-    setPlaceholder(username ? emptyDays(weeksFor(months), new Date()) : []);
-  }, [username, months]);
+    if (username && !contributionsProp.length) {
+      setPlaceholder(emptyDays(weeksFor(months)));
+    } else {
+      setPlaceholder([]);
+    }
+  }, [username, months, contributionsProp.length]);
 
   const contributions = contributionsProp.length
     ? contributionsProp
